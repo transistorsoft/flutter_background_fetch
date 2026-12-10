@@ -43,6 +43,9 @@ public class HeadlessTask implements MethodChannel.MethodCallHandler, Runnable {
     private long mRegistrationCallbackId;
     private long mClientCallbackId;
     private BGTask mTask;
+    // (WO-014) The engine this task started, if any.  Only that task is the dispatch channel's handler, so only it
+    // receives that engine's "initialized"; initialize() checks the engine is still the live one.
+    private FlutterEngine mEngine;
 
     private static final List<OnInitializedCallback> sOnInitializedListeners = new ArrayList<>();
 
@@ -93,6 +96,15 @@ public class HeadlessTask implements MethodChannel.MethodCallHandler, Runnable {
     }
 
     private void initialize() {
+        // (WO-014) Flutter binds a message to its handler when it arrives and runs it later on the main looper, so an
+        // "initialized" sent just before destroyBackgroundIsolate() still lands here after it.  Setting the flag for a
+        // destroyed engine would leave it set with no engine or channel, and the next headless task would crash in
+        // dispatch().  The task never reached Dart: finish it.
+        if (mEngine == null || mEngine != sBackgroundFlutterEngine) {
+            Log.w(BackgroundFetch.TAG, "[HeadlessTask] ignoring initialized from a destroyed background isolate: " + mTask.getTaskId());
+            BackgroundFetch.getInstance(mContext).finish(mTask.getTaskId());
+            return;
+        }
         synchronized (sOnInitializedListeners) {
             if (!sOnInitializedListeners.isEmpty()) {
                 for (OnInitializedCallback callback : sOnInitializedListeners) {
@@ -113,7 +125,11 @@ public class HeadlessTask implements MethodChannel.MethodCallHandler, Runnable {
     // Send event to Client.
     private void dispatch() {
         if (sBackgroundFlutterEngine == null) {
+            // (WO-014) With no engine nothing is registered: a flag left set must not stop a fresh engine starting.
+            sHeadlessTaskRegistered.set(false);
             startBackgroundIsolate();
+            // (WO-014) No engine started: startBackgroundIsolate() has already finished this task.
+            if (sBackgroundFlutterEngine == null) return;
         }
 
         if (!sHeadlessTaskRegistered.get()) {
@@ -122,11 +138,20 @@ public class HeadlessTask implements MethodChannel.MethodCallHandler, Runnable {
             return;
         }
 
+        // (WO-014) Read the channel once and never call a null one: this runs on the main looper, where nothing
+        // catches the NullPointerException.
+        MethodChannel dispatchChannel = sDispatchChannel;
+        if (dispatchChannel == null) {
+            Log.w(BackgroundFetch.TAG, "[HeadlessTask] no dispatch channel: " + mTask.getTaskId());
+            BackgroundFetch.getInstance(mContext).finish(mTask.getTaskId());
+            return;
+        }
+
         JSONObject response = new JSONObject();
         try {
             response.put("callbackId", mClientCallbackId);
             response.put("task", mTask.toJson());
-            sDispatchChannel.invokeMethod("", response);
+            dispatchChannel.invokeMethod("", response);
         } catch (JSONException e) {
             BackgroundFetch.getInstance(mContext).finish(mTask.getTaskId());
             Log.e(BackgroundFetch.TAG, e.getMessage());
@@ -146,15 +171,25 @@ public class HeadlessTask implements MethodChannel.MethodCallHandler, Runnable {
         AssetManager assets = mContext.getAssets();
         if (!sHeadlessTaskRegistered.get()) {
             sBackgroundFlutterEngine = new FlutterEngine(mContext);
+            mEngine = sBackgroundFlutterEngine;  // (WO-014)
             DartExecutor executor = sBackgroundFlutterEngine.getDartExecutor();
             // Create the Transmitter channel
             sDispatchChannel = new MethodChannel(executor, METHOD_CHANNEL_NAME, JSONMethodCodec.INSTANCE);
             sDispatchChannel.setMethodCallHandler(this);
 
+            // (WO-014) Only after the engine exists: in a cold process its constructor loads libflutter and the
+            // callback cache this lookup reads.
             FlutterCallbackInformation callbackInfo = FlutterCallbackInformation.lookupCallbackInformation(mRegistrationCallbackId);
 
             if (callbackInfo == null) {
                 Log.e(BackgroundFetch.TAG, "Fatal: failed to find callback: " + mRegistrationCallbackId);
+                // (WO-014) Tear down the engine just created: it will never send "initialized", and left in place it
+                // would hold every later task in "waiting for client to initialize".
+                sDispatchChannel.setMethodCallHandler(null);
+                sDispatchChannel = null;
+                sBackgroundFlutterEngine.destroy();
+                sBackgroundFlutterEngine = null;
+                mEngine = null;
                 BackgroundFetch.getInstance(mContext).finish(mTask.getTaskId());
                 return;
             }

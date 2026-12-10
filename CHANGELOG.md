@@ -1,5 +1,8 @@
 # CHANGELOG
 
+## Unreleased
+* [Android] Fix: the app could crash with a `NullPointerException` in `HeadlessTask.dispatch()` after it was opened while a headless fetch was starting its background `FlutterEngine`. The `initialized` message from the engine destroyed on open still arrived, and marked a headless isolate as registered with no engine behind it; the next headless task then crashed the app. That message is now ignored, and the fetch whose engine was destroyed is finished without running. If the headless callback cannot be found (for example `enableHeadless: true` without `registerHeadlessTask()`), each task now finishes at once instead of waiting 60 seconds for its timeout. (#418) (WO-014)
+
 ## 2.0.1 &mdash; 2026-11-18
 * The plugin imports `package:flutter/widgets.dart` instead of `package:flutter/material.dart`, which Flutter deprecated after 3.47. The API and its behaviour are unchanged.
 * [Android] The example app builds on Flutter 3.50, which requires Android Gradle Plugin 9.1.1 or later: it now uses Android Gradle Plugin 9.3.1, Kotlin 2.4.20 and Gradle 9.6.0.
