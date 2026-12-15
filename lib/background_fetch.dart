@@ -394,9 +394,14 @@ class TaskConfig extends _AbstractTaskConfig {
 ///
 class BackgroundFetch {
   /// See [status].  Background updates are unavailable and the user cannot enable them again. For example, this status can occur when parental controls are in effect for the current user.
+  /// iOS only: Android never answers it.
   static const int STATUS_RESTRICTED = 0;
 
   /// See [status].  The user explicitly disabled background behavior for this app or for the whole system.
+  ///
+  /// On Android 9+, the user has restricted the app's background activity. From about a minute after the app leaves
+  /// the foreground, Android then runs none of its fetch events or scheduled tasks, and it runs the ones it held as
+  /// soon as the user lifts the restriction.
   static const int STATUS_DENIED = 1;
 
   /// See [status].  Background updates are available for the app.
@@ -536,6 +541,9 @@ class BackgroundFetch {
   /// - [STATUS_DENIED]
   /// - [STATUS_RESTRICTED]
   ///
+  /// On Android, [STATUS_DENIED] when the user has restricted the app's background activity (Android 9+), and
+  /// [STATUS_AVAILABLE] otherwise: never [STATUS_RESTRICTED].  Before tsbackgroundfetch 4.1.2, Android answered
+  /// [STATUS_AVAILABLE] always.
   static Future<int> get status async {
     int status = await _methodChannel.invokeMethod('status');
     return status;
