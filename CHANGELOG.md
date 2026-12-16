@@ -3,6 +3,12 @@
 ## Unreleased
 * [Android] `BackgroundFetch.status`, `start()` and `configure()` answer `STATUS_DENIED` (1) when the user has restricted the app's background activity (Android 9+); they answered `STATUS_AVAILABLE` (2) always. `configure()` still schedules the fetch: from about a minute after the app leaves the foreground, Android holds its fetch events, and delivers them once the user lifts the restriction. This comes with tsbackgroundfetch 4.1.2, which the plugin's `4.1.+` default picks up; the Dart docs say what Android answers. (WO-015)
 * [Android] Fix: the app could crash with a `NullPointerException` in `HeadlessTask.dispatch()` after it was opened while a headless fetch was starting its background `FlutterEngine`. The `initialized` message from the engine destroyed on open still arrived, and marked a headless isolate as registered with no engine behind it; the next headless task then crashed the app. That message is now ignored, and the fetch whose engine was destroyed is finished without running. If the headless callback cannot be found (for example `enableHeadless: true` without `registerHeadlessTask()`), each task now finishes at once instead of waiting 60 seconds for its timeout. (#418) (WO-014)
+* [iOS] TSBackgroundFetch releases after 4.2.1 reach CocoaPods apps only through Transistor Software's specs repo: CocoaPods trunk has taken no new versions since 2026-12-02. If your app builds with CocoaPods, add at the top of `ios/Podfile` (in an add-to-app module, the host app's Podfile)
+  ```ruby
+  source 'https://github.com/transistorsoft/Specs.git'
+  source 'https://cdn.cocoapods.org/'
+  ```
+  then run `pod update TSBackgroundFetch` once, in the folder that holds the Podfile. Keep both lines: once a Podfile names a source, CocoaPods stops adding trunk by itself. Without the first, CocoaPods stays on TSBackgroundFetch 4.2.1, with no error or warning. Swift Package Manager, Flutter's default since 3.44, needs nothing. This corrects 2.0.0, which said CocoaPods apps stay on TSBackgroundFetch 4.2.x. A Podfile that has both lines already, for `flutter_background_geolocation`, needs nothing more. (WO-001)
 
 ## 2.0.1 &mdash; 2026-11-18
 * The plugin imports `package:flutter/widgets.dart` instead of `package:flutter/material.dart`, which Flutter deprecated after 3.47. The API and its behaviour are unchanged.
