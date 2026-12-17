@@ -1,6 +1,6 @@
 # CHANGELOG
 
-## Unreleased
+## 2.0.2 &mdash; 2026-12-17
 * [Android] `BackgroundFetch.status`, `start()` and `configure()` answer `STATUS_DENIED` (1) when the user has restricted the app's background activity (Android 9+); they answered `STATUS_AVAILABLE` (2) always. `configure()` still schedules the fetch: from about a minute after the app leaves the foreground, Android holds its fetch events, and delivers them once the user lifts the restriction. This comes with tsbackgroundfetch 4.1.2, which the plugin's `4.1.+` default picks up; the Dart docs say what Android answers. (WO-015)
 * [Android] Fix: the app could crash with a `NullPointerException` in `HeadlessTask.dispatch()` after it was opened while a headless fetch was starting its background `FlutterEngine`. The `initialized` message from the engine destroyed on open still arrived, and marked a headless isolate as registered with no engine behind it; the next headless task then crashed the app. That message is now ignored, and the fetch whose engine was destroyed is finished without running. If the headless callback cannot be found (for example `enableHeadless: true` without `registerHeadlessTask()`), each task now finishes at once instead of waiting 60 seconds for its timeout. (#418) (WO-014)
 * [iOS] TSBackgroundFetch releases after 4.2.1 reach CocoaPods apps only through Transistor Software's specs repo: CocoaPods trunk has taken no new versions since 2026-12-02. If your app builds with CocoaPods, add at the top of `ios/Podfile` (in an add-to-app module, the host app's Podfile)
