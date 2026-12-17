@@ -9,6 +9,7 @@
   source 'https://cdn.cocoapods.org/'
   ```
   then run `pod update TSBackgroundFetch` once, in the folder that holds the Podfile. Keep both lines: once a Podfile names a source, CocoaPods stops adding trunk by itself. Without the first, CocoaPods stays on TSBackgroundFetch 4.2.1, with no error or warning. Swift Package Manager, Flutter's default since 3.44, needs nothing. This corrects 2.0.0, which said CocoaPods apps stay on TSBackgroundFetch 4.2.x. A Podfile that has both lines already, for `flutter_background_geolocation`, needs nothing more. (WO-001)
+* [iOS] `flutter_background_geolocation` 5.10.0 and later work with this plugin's 2.0.0 and later. They require TSLocationManager 4.9 or later, which accepts TSBackgroundFetch 4.2.1 and any later 4.x, and, like this plugin, ship a `Package.swift`. An app that uses both can leave 1.7.0: upgrade both plugins, then, with CocoaPods, run `pod update TSLocationManager TSBackgroundFetch` once, in the folder that holds the Podfile. This corrects 2.0.0, which said to stay on 1.7.0. Get TSBackgroundFetch from one package manager only. (WO-001)
 
 ## 2.0.1 &mdash; 2026-11-18
 * The plugin imports `package:flutter/widgets.dart` instead of `package:flutter/material.dart`, which Flutter deprecated after 3.47. The API and its behaviour are unchanged.
